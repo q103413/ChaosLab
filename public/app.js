@@ -110,41 +110,37 @@ const stats = (s) =>
     ['copy', '重复确认', num(s?.duplicates || 0), '次', '重试 ' + num(s?.retries || 0) + ' 次', purple],
   ])
 function graph(s) {
-  const box = (x, y, text, c) =>
-    '<rect x="' +
-    x +
-    '" y="' +
-    y +
-    '" width="135" height="46" rx="11" stroke="' +
-    c +
-    '" fill="' +
-    c +
-    '0c"/><circle cx="' +
-    (x + 18) +
-    '" cy="' +
-    (y + 23) +
-    '" r="4" fill="' +
-    c +
-    '"/><text x="' +
-    (x + 79) +
-    '" y="' +
-    (y + 28) +
-    '" font-size="14" text-anchor="middle" fill="#334261">' +
-    text +
-    '</text>'
-  return (
-    '<svg viewBox="0 0 610 210" style="display:block;width:100%;max-height:240px;margin:18px auto 0"><g stroke="' +
-    purple +
-    '" fill="none" opacity=".55" stroke-width="2" stroke-dasharray="5 4"><path d="M140 105 H470 M140 105 C190 105 180 35 237 35 H373 C430 35 420 105 470 105 M140 105 C190 105 180 175 237 175 H373 C430 175 420 105 470 105"><animate attributeName="stroke-dashoffset" values="36;0" dur="1.6s" repeatCount="indefinite"/></path></g>' +
-    box(5, 82, '消息生产端', blue) +
-    [0, 1, 2]
-      .map((i) =>
-        box(237, 12 + i * 70, 'Worker 0' + (i + 1), s?.phase === 'fault' && s.target === i ? red : purple),
-      )
-      .join('') +
-    box(470, 82, '去重 / 确认', green) +
-    '</svg>'
-  )
+  const affected = (i) => s?.phase === 'fault' && s.target === i
+  const node = (x, y, label, color, icon) => `<g transform="translate(${x} ${y})" style="--node:${color}">
+ <rect width="142" height="48" rx="11" fill="var(--surface)"/>
+ <rect width="142" height="48" rx="11" fill="var(--node)" fill-opacity=".09" stroke="var(--node)" stroke-opacity=".75"/>
+ <g transform="translate(13 14) scale(.84)" stroke="var(--node)" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${icon}"/></g>
+ <text x="84" y="29" font-size="14" font-weight="550" text-anchor="middle" fill="var(--ink)">${label}</text></g>`
+  const streams = [0, 1, 2]
+    .map((i) => {
+      const y = 36 + 74 * i
+      const routes = [`M145 110 C194 110 180 ${y} 239 ${y}`, `M381 ${y} C440 ${y} 426 110 475 110`]
+      return routes
+        .map((d, j) => {
+          const color = affected(i) ? '#ff647d' : j ? '#29ccae' : '#9771ff'
+          const paused = affected(i) && ['pause', 'crash'].includes(s.type)
+          return `<g style="color:${color}"><path d="${d}" stroke="currentColor" fill="none" stroke-width="5" opacity=".11"/>
+    <path d="${d}" stroke="currentColor" stroke-dasharray="4 4" opacity=".72" stroke-width="1.6" fill="none"/>
+    ${
+      paused
+        ? ''
+        : `<circle cx="0" cy="0" r="3.2" fill="currentColor" style="filter:drop-shadow(0 0 4px currentColor)">
+     <animateMotion path="${d}" begin="-${0.4 + i * 0.3 + j * 0.16}s" dur="${s?.phase === 'fault' ? '1.1' : '2.7'}s" repeatCount="indefinite"/></circle>`
+    }</g>`
+        })
+        .join('')
+    })
+    .join('')
+  return `<svg class="topology" viewBox="0 0 620 220" role="img" aria-label="消息经三个并行工作线程到达确认端">
+ ${streams}
+ ${node(3, 86, '消息生产端', '#518efa', 'M3 4L22 12L3 20L6 12ZM6 12H22')}
+ ${[0, 1, 2].map((i) => node(239, 12 + i * 74, 'Worker 0' + (i + 1), affected(i) ? '#ff647d' : 'var(--a)', affected(i) ? 'M12 3L22 21H2ZM12 9V14M12 17V18' : 'M3 3H21V10H3ZM3 14H21V21H3ZM7 6V7M7 17V18')).join('')}
+ ${node(475, 86, '去重 / 确认', '#12b995', 'M12 2L21 6V12Q21 19 12 22Q3 19 3 12V6ZM8 12L11 15L17 9')}</svg>`
 }
 async function render() {
   clearTimeout(timer)
